@@ -45,9 +45,7 @@
 {{- if hugo.IsProduction }}{{ $css = $css | minify | fingerprint }}{{ end }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}"{{ if hugo.IsProduction }} integrity="{{ $css.Data.Integrity }}"{{ end }}>
 
-{{- if site.Params.fancybox }}
-<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/@fancyapps/fancybox@3.1.20/dist/jquery.fancybox.min.css">
-{{- end }}
+{{/* 图片灯箱已由内置原生 lightbox 接管，不再加载外部 jQuery/Fancybox */}}
 
 {{ range site.Params.customCSS -}}
 <link rel="stylesheet" href="{{ (printf "/css/%s" .) | relURL }}">

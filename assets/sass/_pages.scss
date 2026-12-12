@@ -71,7 +71,9 @@
   grid-template-columns: 58px 1fr;
   gap: var(--space-sm);
   align-items: baseline;
-  padding-block: var(--space-xs);
+  padding: var(--space-xs) var(--space-xs);
+  margin-inline: calc(var(--space-xs) * -1);
+  border-radius: var(--radius-sm);
   border-bottom: 1px solid var(--border-hairline);
   transition: background-color var(--dur-fast) var(--ease-out-quart);
 

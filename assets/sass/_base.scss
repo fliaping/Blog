@@ -172,8 +172,8 @@ time,
 // ---------- 入场动画 ----------
 @keyframes rise {
   from {
-    opacity: 0;
-    transform: translateY(14px);
+    opacity: 0.72;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -182,7 +182,7 @@ time,
 }
 
 .rise {
-  animation: rise var(--dur-entrance) var(--ease-out-expo) backwards;
+  animation: rise 240ms var(--ease-out-quart) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

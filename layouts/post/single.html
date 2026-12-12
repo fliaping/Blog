@@ -7,6 +7,9 @@
       {{- with (index .Params.categories 0) }}{{ . }}{{ else }}文章{{ end -}}
     </span>
     <h1 class="article__title">{{ .Title }}</h1>
+    {{- with .Description }}
+    <p class="article__lede">{{ . }}</p>
+    {{- end }}
     <div class="article__meta">
       <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (site.Params.dateFormatToUse | default "2006-01-02") }}</time>
       <span class="article__meta-sep"></span>
@@ -24,6 +27,20 @@
 
   {{- if and .Params.toc (ne .Params.toc false) }}
     {{- if .TableOfContents }}
+    {{/* 中小屏幕折叠目录：宽屏下自动隐藏，让位给右侧固定 TOC */}}
+    <details class="toc-inline" aria-label="文章目录">
+      <summary class="toc-inline__summary">
+        <span class="toc-inline__label">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+          文章目录
+        </span>
+        <svg class="toc-inline__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="toc-inline__body">
+        {{ .TableOfContents }}
+      </div>
+    </details>
+
     <aside class="toc" data-toc aria-label="目录">
       <div class="toc__title">目录</div>
       {{ .TableOfContents }}
@@ -74,13 +91,13 @@
   <nav class="post-nav" aria-label="上下篇">
     {{- with .PrevInSection }}
     <a class="post-nav__item" href="{{ .RelPermalink }}">
-      <span class="post-nav__label">上一篇</span>
+      <span class="post-nav__label">← 上一篇</span>
       <span class="post-nav__title">{{ .Title }}</span>
     </a>
     {{- else }}<span></span>{{ end }}
     {{- with .NextInSection }}
     <a class="post-nav__item post-nav__item--next" href="{{ .RelPermalink }}">
-      <span class="post-nav__label">下一篇</span>
+      <span class="post-nav__label">下一篇 →</span>
       <span class="post-nav__title">{{ .Title }}</span>
     </a>
     {{- end }}

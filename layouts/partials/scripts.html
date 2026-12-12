@@ -3,20 +3,7 @@
 {{- if hugo.IsProduction }}{{ $js = $js | fingerprint }}{{ end }}
 <script src="{{ $js.RelPermalink }}"{{ if hugo.IsProduction }} integrity="{{ $js.Data.Integrity }}"{{ end }} defer></script>
 
-{{- if site.Params.fancybox }}
-<script src="https://fastly.jsdelivr.net/npm/jquery@3.2.1/dist/jquery.min.js"></script>
-<script src="https://fastly.jsdelivr.net/npm/@fancyapps/fancybox@3.1.20/dist/jquery.fancybox.min.js"></script>
-<script>
-  window.addEventListener('load', function () {
-    if (!window.jQuery || !jQuery.fn.fancybox) return;
-    jQuery('.prose img').each(function () {
-      var $img = jQuery(this);
-      if ($img.parent().is('a')) return;
-      $img.wrap('<a href="' + ($img.attr('src') || '') + '" data-fancybox="gallery"></a>');
-    });
-  });
-</script>
-{{- end }}
+{{/* 原生图片灯箱在 assets/js/app.js 中初始化，无需外部 jQuery 依赖 */}}
 
 {{- if and site.Params.mathjax (or .IsPage .IsHome) }}
 <script>

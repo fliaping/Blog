@@ -1,6 +1,6 @@
 /* ==============================
  * Fliaping's Blog — interactions
- * 主题切换 / 导航 / TOC / 阅读进度 / 代码复制
+ * 主题切换 / 导航 / TOC / 阅读进度 / 代码复制 / 表格包装 / 图注 / 原生灯箱
  * ============================== */
 
 (function () {
@@ -40,7 +40,6 @@
       sync();
     });
 
-    // 未手动选择时跟随系统变化
     var onSystemChange = function () {
       var stored = null;
       try {
@@ -74,14 +73,12 @@
       setOpen(nav.getAttribute('data-open') !== 'true');
     });
 
-    // 点击外部关闭
     document.addEventListener('click', function (e) {
       if (nav.getAttribute('data-open') !== 'true') return;
       if (nav.contains(e.target) || toggle.contains(e.target)) return;
       setOpen(false);
     });
 
-    // Esc 关闭并归还焦点
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && nav.getAttribute('data-open') === 'true') {
         setOpen(false);
@@ -89,7 +86,6 @@
       }
     });
 
-    // 视口变大时重置
     window.matchMedia('(min-width: 861px)').addEventListener?.('change', function (e) {
       if (e.matches) setOpen(false);
     });
@@ -175,13 +171,23 @@
     function setActive(link) {
       if (current === link) return;
       if (current) current.classList.remove('is-active');
-      if (link) link.classList.add('is-active');
+      if (link) {
+        link.classList.add('is-active');
+        // 保持当前章节在 TOC 滚动容器内可见
+        if (toc.scrollHeight > toc.clientHeight) {
+          var linkTop = link.offsetTop;
+          var tocTop = toc.scrollTop;
+          var tocH = toc.clientHeight;
+          if (linkTop < tocTop + 32 || linkTop > tocTop + tocH - 48) {
+            toc.scrollTo({ top: Math.max(0, linkTop - tocH * 0.35), behavior: reduceMotion ? 'auto' : 'smooth' });
+          }
+        }
+      }
       current = link;
     }
 
     var observer = new IntersectionObserver(
       function (entries) {
-        // 取当前视口内最靠上的标题
         var visible = entries
           .filter(function (e) {
             return e.isIntersecting;
@@ -195,7 +201,6 @@
           return;
         }
 
-        // 无可见标题时，回退到最后一个已滚过的
         var passed = targets.filter(function (t) {
           return t.getBoundingClientRect().top < 120;
         });
@@ -209,13 +214,149 @@
     });
   }
 
+  /* ---------- 文章排版增强：表格容器 + 图注识别 ---------- */
+  function initArticleEnhancements() {
+    var prose = document.querySelector('.prose');
+    if (!prose) return;
+
+    // 1. 宽表自动包一层圆角滚动容器（跳过 Chroma 代码行号表）
+    var tables = prose.querySelectorAll('table');
+    Array.prototype.forEach.call(tables, function (table) {
+      if (table.closest('.highlight') || table.closest('.table-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
+
+    // 2. 自动识别图片紧邻的斜体图注段落，加 .is-caption 兼容全浏览器
+    var imgs = prose.querySelectorAll('p > img');
+    Array.prototype.forEach.call(imgs, function (img) {
+      var p = img.parentNode;
+      var next = p && p.nextElementSibling;
+      if (
+        next &&
+        next.tagName === 'P' &&
+        next.children.length === 1 &&
+        next.children[0].tagName === 'EM' &&
+        next.textContent.trim() === next.children[0].textContent.trim()
+      ) {
+        next.classList.add('is-caption');
+      }
+    });
+  }
+
+  /* ---------- 原生无依赖图片灯箱 ---------- */
+  function initLightbox() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('.prose img'));
+    if (!imgs.length) return;
+
+    var overlay = document.createElement('div');
+    overlay.className = 'lightbox';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', '图片预览');
+    overlay.setAttribute('data-open', 'false');
+    overlay.innerHTML =
+      '<span class="lightbox__counter" data-lb-counter></span>' +
+      '<button class="lightbox__close" type="button" aria-label="关闭预览" data-lb-close>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+      '</button>' +
+      '<button class="lightbox__nav lightbox__nav--prev" type="button" aria-label="上一张" data-lb-prev>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>' +
+      '</button>' +
+      '<div class="lightbox__stage"><img class="lightbox__img" data-lb-img alt=""></div>' +
+      '<p class="lightbox__caption" data-lb-caption></p>' +
+      '<button class="lightbox__nav lightbox__nav--next" type="button" aria-label="下一张" data-lb-next>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>' +
+      '</button>';
+    document.body.appendChild(overlay);
+
+    var lbImg = overlay.querySelector('[data-lb-img]');
+    var lbCap = overlay.querySelector('[data-lb-caption]');
+    var lbCounter = overlay.querySelector('[data-lb-counter]');
+    var btnClose = overlay.querySelector('[data-lb-close]');
+    var btnPrev = overlay.querySelector('[data-lb-prev]');
+    var btnNext = overlay.querySelector('[data-lb-next]');
+
+    var activeIndex = -1;
+    var lastFocused = null;
+
+    function getCaption(img) {
+      var p = img.parentNode;
+      var next = p && p.nextElementSibling;
+      if (next && next.classList.contains('is-caption')) {
+        return next.textContent.trim();
+      }
+      var fig = img.closest('figure');
+      var figcap = fig && fig.querySelector('figcaption');
+      if (figcap) return figcap.textContent.trim();
+      return img.getAttribute('alt') || '';
+    }
+
+    function show(index) {
+      activeIndex = (index + imgs.length) % imgs.length;
+      var target = imgs[activeIndex];
+      lbImg.src = target.currentSrc || target.src;
+      lbImg.alt = target.alt || '';
+      var cap = getCaption(target);
+      lbCap.textContent = cap;
+      lbCap.style.display = cap ? '' : 'none';
+      lbCounter.textContent = imgs.length > 1 ? (activeIndex + 1) + ' / ' + imgs.length : '';
+      btnPrev.style.display = imgs.length > 1 ? '' : 'none';
+      btnNext.style.display = imgs.length > 1 ? '' : 'none';
+    }
+
+    function open(index) {
+      lastFocused = document.activeElement;
+      show(index);
+      overlay.setAttribute('data-open', 'true');
+      document.documentElement.style.overflow = 'hidden';
+      btnClose.focus();
+    }
+
+    function close() {
+      if (overlay.getAttribute('data-open') !== 'true') return;
+      overlay.setAttribute('data-open', 'false');
+      document.documentElement.style.overflow = '';
+      if (lastFocused && typeof lastFocused.focus === 'function') {
+        lastFocused.focus();
+      }
+    }
+
+    imgs.forEach(function (img, idx) {
+      if (img.closest('a')) return;
+      img.addEventListener('click', function () {
+        open(idx);
+      });
+    });
+
+    btnClose.addEventListener('click', close);
+    lbImg.addEventListener('click', close);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) close();
+    });
+    btnPrev.addEventListener('click', function () {
+      show(activeIndex - 1);
+    });
+    btnNext.addEventListener('click', function () {
+      show(activeIndex + 1);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (overlay.getAttribute('data-open') !== 'true') return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft' && imgs.length > 1) show(activeIndex - 1);
+      else if (e.key === 'ArrowRight' && imgs.length > 1) show(activeIndex + 1);
+    });
+  }
+
   /* ---------- 代码块复制 ---------- */
   function initCopy() {
     var blocks = document.querySelectorAll('.prose pre, .prose .highlight');
     if (!blocks.length) return;
 
     Array.prototype.forEach.call(blocks, function (block) {
-      // .highlight 内的 pre 交由外层处理，避免重复
       if (block.tagName === 'PRE' && block.closest('.highlight')) return;
       if (block.parentNode.classList.contains('code-wrap')) return;
 
@@ -232,13 +373,12 @@
       wrap.appendChild(btn);
 
       btn.addEventListener('click', function () {
-        // 行号表格：只取代码列
         var codeCell = block.querySelector('.lntd:last-child');
         var source = codeCell || block.querySelector('code') || block;
         var text = source.innerText.replace(/\n$/, '');
 
         var done = function (ok) {
-          btn.textContent = ok ? '已复制' : '复制失败';
+          btn.textContent = ok ? '已复制 ✓' : '复制失败';
           setTimeout(function () {
             btn.textContent = '复制';
           }, 1800);
@@ -306,7 +446,7 @@
     update();
   }
 
-  /* ---------- 入场动画（错峰） ---------- */
+  /* ---------- 入场动画（克制错峰，避免首屏闪烁不可见） ---------- */
   function initReveal() {
     if (reduceMotion) return;
     var items = document.querySelectorAll('[data-reveal]');
@@ -314,7 +454,7 @@
 
     Array.prototype.forEach.call(items, function (el, i) {
       el.classList.add('rise');
-      el.style.animationDelay = Math.min(i * 55, 440) + 'ms';
+      el.style.animationDelay = Math.min(i * 28, 160) + 'ms';
     });
   }
 
@@ -334,6 +474,8 @@
     initMasthead();
     initProgress();
     initToc();
+    initArticleEnhancements();
+    initLightbox();
     initCopy();
     initToTop();
     initReveal();
